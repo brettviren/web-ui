@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shlex
 import socket
+import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -119,6 +120,22 @@ class Service:
         return bool(self.command)
 
 
+FILES = "files"
+
+
+def builtin_services() -> dict[str, Service]:
+    """Services web-ui provides itself.  A ``[services.<name>]`` table replaces one.
+
+    ``files`` serves a directory tree: ``web-ui up files [DIR]``.
+    """
+    return {
+        FILES: Service(
+            name=FILES,
+            command=[sys.executable, "-m", "web_ui", "fileserver", "--socket", "{socket}", "{dir}"],
+        ),
+    }
+
+
 @dataclass
 class Host:
     name: str  # the label used in URLs
@@ -223,7 +240,8 @@ def load(path: Path | None = None) -> Config:
             data = tomllib.loads(path.read_text())
         except tomllib.TOMLDecodeError as e:
             raise ConfigError(f"{path}: {e}") from e
-    services = {n: Service.from_dict(n, d) for n, d in data.pop("services", {}).items()}
+    services = builtin_services()
+    services.update({n: Service.from_dict(n, d) for n, d in data.pop("services", {}).items()})
     hosts = {n: Host.from_dict(n, d) for n, d in data.pop("hosts", {}).items()}
     declared = data.pop("instances", {})
     known = {f for f in Config.__dataclass_fields__} - {"services", "hosts", "path", "declared", "elsewhere"}

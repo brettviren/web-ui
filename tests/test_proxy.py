@@ -394,3 +394,53 @@ def test_post_to_dead_tunnel_not_resent(cfg, proxy, monkeypatch):
         assert st == 502 and calls == []
     finally:
         dead.close()
+
+
+def test_builtin_files_service(cfg, proxy, env):
+    site = env / "site"
+    (site / "sub").mkdir(parents=True)
+    (site / "index.html").write_text('<a href="sub/page.html">page</a>')
+    (site / "sub" / "page.html").write_text('<a href="../index.html">back</a>')
+    (site / "sub" / "data.txt").write_text("data\n")
+    (env / "secret.txt").write_text("outside\n")
+    svc = cfg.service("files")
+    assert svc.managed and not svc.marker and not svc.singleton
+    name = instances.choose_name(cfg, svc, instances.resolve_dir(svc, str(site)))
+    assert name == "site"
+    instances.save(cfg, instances.Instance("files", name, str(site)))
+    host = "site.files.here.localhost"
+    st, body = get(cfg, host)  # started on first visit
+    assert st == 200 and b"sub/page.html" in body
+    assert get(cfg, host, "/sub/page.html") == (200, b'<a href="../index.html">back</a>')
+    st, body = get(cfg, host, "/sub/")  # no index.html: a listing
+    assert st == 200 and b"data.txt" in body
+    conn = http.client.HTTPConnection("127.0.0.1", cfg.port, timeout=10)
+    conn.request("GET", "/sub", headers={"Host": f"{host}:{cfg.port}"})
+    r = conn.getresponse()
+    assert r.status == 301 and r.getheader("Location") == "/sub/"
+    conn.close()
+    assert get(cfg, host, "/nope.html")[0] == 404
+    assert get(cfg, host, "/../secret.txt")[1] != b"outside\n"
+    assert get(cfg, host, "/%2e%2e/secret.txt")[1] != b"outside\n"
+    conn = http.client.HTTPConnection("127.0.0.1", cfg.port, timeout=10)
+    conn.request("GET", "/sub/data.txt", headers={"Host": f"{host}:{cfg.port}"})
+    r = conn.getresponse()
+    assert r.read() == b"data\n" and r.getheader("Cache-Control") == "no-cache"
+    conn.close()
+    sock = cfg.instance_socket("files", "site")
+    assert sock.exists()
+    instances.stop(cfg, "files", "site")
+    assert not instances.is_up(cfg, "files", "site")
+
+
+def test_builtin_files_overridable(env):
+    path = env / "c" / "web-ui" / "config.toml"
+    path.parent.mkdir(parents=True)
+    path.write_text('hostname = "here"\n')
+    c = config.load(path)
+    assert c.services["files"].command[1:4] == ["-m", "web_ui", "fileserver"]
+    path.write_text(f'hostname = "here"\n[services.files]\ncommand = ["my-server", "{{socket}}"]\n'
+                    f'[instances.here.files]\nwww = "{env}"\n')  # fmt: skip
+    c = config.load(path)
+    assert c.services["files"].command == ["my-server", "{socket}"]
+    assert c.declared == {("files", "www"): str(env)}

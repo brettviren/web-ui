@@ -12,6 +12,7 @@ http://[INSTANCE.]SERVICE.HOST.localhost:8484/
        xero.maggie.wcgpu0.localhost:8484      maggie on ~/dune/xero/.beads, on wcgpu0
        kb.wckb.haiku.localhost:8484           kb web in ~/kb, on haiku
        agentsview.wcgpu0.localhost:8484       a singleton: instance "default" is omitted
+       report.files.wcgpu0.localhost:8484     ~/www/report as static files (built-in service)
        localhost:8484, wcgpu0.localhost:8484  landing pages: what runs where
 ```
 
@@ -46,6 +47,11 @@ reach it, and nothing can collide with it. Some services can only listen on
 TCP (maggie, agentsview). Each of those gets a fresh ephemeral loopback port
 on every start, recorded in `<instance>.port`. Nobody has to know or choose
 that port.
+
+**Built in.** web-ui provides one service itself, `files`: a static file
+server (`web-ui fileserver`) for a directory tree, so `web-ui up files DIR`
+gives any directory of HTML a URL. It runs like any other service, on its
+instance's socket. A `[services.files]` table in the config replaces it.
 
 **Instances are defined** in two places:
 

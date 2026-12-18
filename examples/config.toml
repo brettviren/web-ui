@@ -57,6 +57,13 @@ command = ["kb", "web", "--socket", "{socket}"]
 connect = "unix:~/.config/syncthing/gui.sock"
 # command = [...]           # also give a command to have web-ui start it there on first visit
 
+# Built in: [services.files] serves a directory tree with `web-ui fileserver`.
+# `web-ui up files [DIR]` -> NAME.files.<host>.localhost.  A table of your own
+# replaces it, e.g. to sandbox it:
+# [services.files]
+# command = ["web-ui", "fileserver", "--socket", "{socket}", "{dir}"]
+# properties = ["ProtectHome=tmpfs", "BindReadOnlyPaths={dir}"]
+
 # ---- instances declared per host --------------------------------------------
 # The same file can then be copied to every host; each starts its own on
 # first visit.  `web-ui up SERVICE DIR` adds more on the fly.
@@ -70,6 +77,9 @@ proj = "~/src/proj"
 
 [instances.laptop.wckb]
 kb = "~/kb"
+
+[instances.workbox.files]
+report = "~/src/proj/build/html"
 
 # ---- remote hosts this seat reaches -----------------------------------------
 

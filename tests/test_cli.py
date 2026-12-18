@@ -108,7 +108,7 @@ xero = "~/dune/xero"
 kb = "{env}/kb"
 """)
     here = config.load(path)
-    assert set(here.services) == {"maggie", "wckb"}
+    assert set(here.services) == {"files", "maggie", "wckb"}
     assert here.elsewhere == {"agentsview": ["wcgpu0"]}
     assert here.declared == {("wckb", "kb"): f"{env}/kb"}
     assert [(i.service, i.name) for i in instances.registered(here)] == [("wckb", "kb")]
@@ -118,7 +118,7 @@ kb = "{env}/kb"
 
     path.write_text(path.read_text().replace('hostname = "haiku"', 'hostname = "wcgpu0"'))
     there = config.load(path)
-    assert set(there.services) == {"maggie", "wckb", "agentsview"}
+    assert set(there.services) == {"files", "maggie", "wckb", "agentsview"}
     home = str(Path.home())
     assert there.declared == {("maggie", "xero"): f"{home}/dune/xero", ("wckb", "xero"): f"{home}/dune/xero"}
 

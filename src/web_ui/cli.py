@@ -181,11 +181,27 @@ def serve(obj: Ctx, port: int | None, no_tcp: bool, no_autostart: bool, detach: 
         return
     from web_ui import proxy
 
+    if not os.environ.get("LISTEN_FDS") and systemd.installed() and _socket_unit_active():
+        raise click.ClickException(
+            f"systemd holds the front door ({PROXY_UNIT}.socket: {cfg.front_socket}"
+            + (f", localhost:{cfg.port}" if cfg.port else "")
+            + ") and starts the proxy on the first visit, so there is nothing to serve here.\n"
+            f"  start it now:             web-ui serve --detach\n"
+            f"  see it:                   web-ui logs --proxy\n"
+            f"  run it in the foreground: systemctl --user stop {PROXY_UNIT}.socket {PROXY_UNIT}.service; web-ui serve"
+        )
     try:
         proxy.run(cfg, port=0 if no_tcp else port, autostart=not no_autostart)
     except RuntimeError as e:
         log.critical("proxy cannot run: %s", e)
         raise _fail(e)
+
+
+def _socket_unit_active() -> bool:
+    try:
+        return systemd.systemctl("is-active", "--quiet", f"{PROXY_UNIT}.socket").returncode == 0
+    except OSError:
+        return False
 
 
 # ---- instances -----------------------------------------------------------------
@@ -304,6 +320,28 @@ def run(obj: Ctx, service: str, directory: str | None, name: str | None) -> None
         os.execvpe(launch.argv[0], launch.argv, {**os.environ, **launch.env})
     except OSError as e:
         raise click.ClickException(f"{launch.argv[0]}: {e.strerror}")
+
+
+@main.command()
+@click.argument("directory", default=".", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("-s", "--socket", "socket_path", type=click.Path(dir_okay=False, path_type=Path),
+              help="Listen on this Unix socket.")  # fmt: skip
+@click.option("-p", "--port", type=int, help="Listen on 127.0.0.1:PORT instead (0: any free port).")
+def fileserver(directory: Path, socket_path: Path | None, port: int | None) -> None:
+    """Serve DIRECTORY's files (the built-in 'files' service runs this).
+
+    Usually you want 'web-ui up files [DIR]', which runs this on the
+    instance's socket and gives the tree a URL.  A directory shows its
+    index.html, else a listing.
+    """
+    from web_ui import fileserver as fs
+
+    if (socket_path is None) == (port is None):
+        raise click.UsageError("give one of --socket or --port")
+    try:
+        fs.serve(directory, socket_path, port)
+    except OSError as e:
+        raise _fail(e)
 
 
 def _remote_status(cfg: Config, host: str) -> dict | None:

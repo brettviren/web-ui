@@ -31,6 +31,7 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -299,7 +300,9 @@ class Proxy:
         ports = set()
         for sock in sockets:
             if sock.family == socket.AF_UNIX:
-                srv = await asyncio.start_unix_server(lambda r, w: self.handle(r, w, "unix"), sock=sock, limit=MAX_HEAD)
+                # systemd owns the path: since Python 3.13 asyncio would unlink it on close
+                kw = {"cleanup_socket": False} if sys.version_info >= (3, 13) else {}
+                srv = await asyncio.start_unix_server(lambda r, w: self.handle(r, w, "unix"), sock=sock, limit=MAX_HEAD, **kw)
                 log.info("listening on %s (from systemd)", sock.getsockname())
             else:
                 srv = await asyncio.start_server(lambda r, w: self.handle(r, w, "tcp"), sock=sock, limit=MAX_HEAD)

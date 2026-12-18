@@ -35,6 +35,8 @@ web-ui install                 # the front door on this machine, as a systemd us
 # (or, without installing it: web-ui serve --detach)
 cd ~/proj/foo && web-ui up maggie
 #  → http://foo.maggie.hostA.localhost:8484/
+cd ~/www/report && web-ui up files
+#  → http://report.files.hostA.localhost:8484/   (serves the tree, index.html at /)
 web-ui ls -a                   # instances here and on tunneled hosts
 web-ui down maggie --forget    # stop it (DIR or --name, like up)
 web-ui tunnel hostA            # forward hostA's front door (runs ssh in the foreground)
@@ -89,6 +91,24 @@ instances and hosts.  Usually you don't need to start anything by hand:
   appended if another directory already has it.  `up` in the same directory
   reuses the instance.  A service you start yourself on the canonical socket
   path is routed to without registering it.
+
+## Serving a directory: the `files` service
+
+web-ui has one service built in.  `web-ui up files [DIR]` serves the tree
+at DIR (default: the current directory) as
+`http://NAME.files.HOST.localhost:8484/`, where NAME comes from DIR's
+basename like any instance.  The tree is served at `/`, so relative and
+root-relative links work.  A directory shows its `index.html` if it has
+one, else a listing.  Responses say `Cache-Control: no-cache`, so a reload
+shows your edits.  Run it on a remote host and the seat reaches it through
+the host's tunnel and lists it in `web-ui ls -a` like any other instance.
+
+The server is `web-ui fileserver --socket {socket} {dir}` (Python's
+`http.server`), run like any service.  It serves everything under DIR,
+dotfiles included, and follows symlinks out of the tree.  Declare
+instances with `[instances.<host>.files]`.  To sandbox or change it, write
+your own `[services.files]` table, which replaces the built-in (see
+`examples/config.toml`).
 
 ## Security
 
