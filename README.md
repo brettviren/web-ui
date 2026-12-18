@@ -1,5 +1,15 @@
 # web-ui
 
+> **web-ui is now part of [dee](https://github.com/brettviren/dee).**  Use
+> `dee` for new work: its manifest takes web-ui's config under `[web]`
+> (`[web.services.NAME]`, `[web.instances.HOST.NAME]`), the dee daemon is
+> the front door (same URLs, same port), and links to other hosts' front
+> doors are dee tunnel links (`dee start web SERVICE [DIR]`, `dee list web`,
+> `dee status web`, `dee logs web SERVICE INSTANCE`).  dee's README, "Moving
+> from ssh-tun and web-ui", has the one-time cleanup of web-ui's units and a
+> table of old and new commands.  This repository stays for reference and
+> receives no more changes.
+
 One front door per host for local web UIs (agentsview, maggie, wckb, syncthing, ...),
 reached from any seat through one SSH tunnel per host.  See
 [docs/design.md](docs/design.md) for how it works and `ideas.md` for the
